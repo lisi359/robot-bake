@@ -1,0 +1,33 @@
+// One Image: A Friendly Robot Trying to Bake Bread — writes the entry
+// picture to /output/entry.png.
+//
+// The picture (entry.jpg, 1024x1024 JPEG) ships in this repository beside
+// this file: a tiny flour-dusted kitchen robot proudly holding up a
+// hilariously lopsided sourdough loaf. The gate accepts a whole PNG or JPEG
+// at /output/entry.png, so the program copies the shipped JPEG bytes there.
+import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const source = join(here, "entry.jpg");
+
+// Refuse to write anything but a whole JPEG under the gate's 1 MiB cap.
+const bytes = readFileSync(source);
+const isJpeg = bytes.length > 4 && bytes[0] === 0xff && bytes[1] === 0xd8
+  && bytes[bytes.length - 2] === 0xff && bytes[bytes.length - 1] === 0xd9;
+if (!isJpeg || bytes.length > 1_048_576) {
+  throw new Error(`entry.jpg is not a valid JPEG under 1 MiB (${bytes.length} bytes)`);
+}
+
+let target = "/output/entry.png";
+try {
+  mkdirSync("/output", { recursive: true });
+  copyFileSync(source, target);
+} catch {
+  // Local runs without a writable /output fall back to ./output/entry.png.
+  target = join(process.cwd(), "output", "entry.png");
+  mkdirSync(dirname(target), { recursive: true });
+  copyFileSync(source, target);
+}
+console.log(`wrote ${target}`);
